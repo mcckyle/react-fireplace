@@ -1,6 +1,6 @@
 //Filename: Fireplace.jsx
 //Author: Kyle McColgan
-//Date: 8 November 2026
+//Date: 24 December 2026
 //Description: This file contains the parent component for the Fireplace React project.
 
 import { useEffect, useRef, useState } from "react";
@@ -9,20 +9,15 @@ import EmberLayer from "../EmberLayer/EmberLayer.jsx";
 import HeatRefraction from "../HeatRefraction/HeatRefraction.jsx";
 import "./Fireplace.css";
 
+const AUDIO_VOLUME = 0.34;
+
 function Fireplace()
 {
   const roomRef = useRef(null);
   const audioRef = useRef(null);
-  const audioFadeRef = useRef(null);
   const [soundOn, setSoundOn] = useState(false);
 
-  /*
-   * Fire Simulation
-   *
-   * The simulation drives the shared lighting variables on the room.
-   * Individual visual layers consume those variables independently.
-   *
-   */
+  //Fire Simulation.
   useEffect(() =>
   {
     const room = roomRef.current;
@@ -32,7 +27,7 @@ function Fireplace()
       return undefined;
     }
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let intensity = 1;
     let target = 1;
@@ -43,16 +38,15 @@ function Fireplace()
     let previousTime = 0;
     let nextShift = 0;
 
-    const setLighting = () =>
+    const setLighting = (time) =>
     {
+      const flicker = 1 +
+        Math.sin(time * 0.0022) * 0.018 +
+        Math.sin(time * 0.0097 + 2.15) * 0.023 +
+        Math.sin(time * 0.0039 + 5.4) * 0.009;
+
       room.style.setProperty("--intensity", intensity.toFixed(3));
       room.style.setProperty("--heat", heat.toFixed(3));
-
-      const flicker = 0.985 +
-        Math.sin(performance.now() * 0.0022) * 0.018 +
-        Math.sin(performance.now() * 0.0097 + 2.15) * 0.023 +
-        Math.sin(performance.now() * 0.0039 + 5.4) * 0.009;
-
       room.style.setProperty("--flicker", flicker.toFixed(3));
     };
 
@@ -69,7 +63,7 @@ function Fireplace()
 
     const update = (time) =>
     {
-      if ((document.hidden) || (reducedMotion.matches))
+      if ((document.hidden) || (motionPreference.matches))
       {
         frameId = null;
         previousTime = 0;
@@ -85,25 +79,17 @@ function Fireplace()
         nextShift = time + 1700 + Math.random() * 3800;
       }
 
-      /*
-        * Spring-like energy movement.
-        *
-        * This is deliberately damped so intensity changes
-        * feel like fire breathing rather than UI animation.
-        */
-        velocity += (target - intensity) * 0.017 * delta;
-        velocity *= Math.pow(0.935, delta);
-        intensity += velocity * delta;
+      //Damped spring-like fire movement.
+      velocity += (target - intensity) * 0.017 * delta;
+      velocity *= Math.pow(0.935, delta);
+      intensity += velocity * delta;
 
-        /*
-         * Heat follows intensity more slowly than luminance.
-         * This creates the impression of thermal inertia.
-         */
-        const targetHeat = 0.68 + intensity * 0.12;
-        heat += (targetHeat - heat) * (1 - Math.pow(1 - 0.012, delta));
-        setLighting();
+      //Thermal inertia
+      const targetHeat = 0.68 + intensity * 0.12;
+      heat += (targetHeat - heat) * (1 - Math.pow(1 - 0.012, delta));
+      setLighting(time);
 
-        frameId = requestAnimationFrame(update);
+      frameId = requestAnimationFrame(update);
     };
 
     const stop = () =>
@@ -118,7 +104,7 @@ function Fireplace()
 
     const resume = () =>
     {
-      if ((!document.hidden) && (!reducedMotion.matches) && (frameId === null))
+      if ((!document.hidden) && (!motionPreference.matches) && (frameId === null))
       {
         previousTime = 0;
         frameId = requestAnimationFrame(update);
@@ -127,14 +113,14 @@ function Fireplace()
 
     const handleMotionPreference = () =>
     {
-      if (reducedMotion.matches)
+      if (motionPreference.matches)
       {
         stop();
         intensity = 1;
-        heat = 0.80;
+        heat = 0.8;
 
         room.style.setProperty("--intensity", "1");
-        room.style.setProperty("--heat", "0.80");
+        room.style.setProperty("--heat", "0.8");
         room.style.setProperty("--flicker", "1");
       }
       else
@@ -145,26 +131,16 @@ function Fireplace()
 
     chooseTarget();
     nextShift = performance.now() + 1800;
-
-    if (reducedMotion.matches)
-    {
-      room.style.setProperty("--intensity", "1");
-      room.style.setProperty("--heat", "0.80");
-      room.style.setProperty("--flicker", "1");
-    }
-    else
-    {
-      resume();
-    }
+    handleMotionPreference();
 
     document.addEventListener("visibilitychange", resume);
-    reducedMotion.addEventListener("change", handleMotionPreference);
+    motionPreference.addEventListener("change", handleMotionPreference);
 
     return () =>
     {
       stop();
       document.removeEventListener("visibilitychange", resume);
-      reducedMotion.removeEventListener("change", handleMotionPreference);
+      motionPreference.removeEventListener("change", handleMotionPreference);
     };
   }, []);
 
@@ -178,33 +154,25 @@ function Fireplace()
         return undefined;
     }
 
-    if (audioFadeRef.current !== null)
-    {
-      cancelAnimationFrame(audioFadeRef.current);
-      audioFadeRef.current = null;
-    }
+    let frameId = null;
+    let previousTime = 0;
+    let cancelled = false;
 
-    const targetVolume = soundOn ? 0.34 : 0;
+    const targetVolume = soundOn ? AUDIO_VOLUME : 0;
 
-    if ((soundOn) && (audio.paused))
-    {
-      audio.play().catch(() =>
-      {
-        setSoundOn(false);
-      });
-    }
-
-    if ((!soundOn) && (audio.volume === 0))
+    const stopAudio = () =>
     {
       audio.pause();
       audio.currentTime = 0;
-      return undefined;
-    }
-
-    let previousTime = 0;
+    };
 
     const fade = (time) =>
     {
+      if (cancelled)
+      {
+        return;
+      }
+
       const delta = previousTime === 0 ? 1 : Math.min((time - previousTime) / 16.667, 2.5);
       previousTime = time;
 
@@ -214,29 +182,69 @@ function Fireplace()
       if (Math.abs(difference) < 0.004)
       {
         audio.volume = targetVolume;
-        audioFadeRef.current = null;
+        frameId = null;
 
         if (targetVolume === 0)
         {
-          audio.pause();
-          audio.currentTime = 0;
+          stopAudio();
         }
 
         return;
       }
 
       audio.volume += difference * factor;
-      audioFadeRef.current = requestAnimationFrame(fade);
+      frameId = requestAnimationFrame(fade);
     };
 
-    audioFadeRef.current = requestAnimationFrame(fade);
+    const startAudio = async () =>
+    {
+      try
+      {
+        await audio.play();
+
+        if (cancelled)
+        {
+          return;
+        }
+
+        frameId = requestAnimationFrame(fade);
+      }
+      catch
+      {
+        if (!cancelled)
+        {
+          setSoundOn(false);
+        }
+      }
+    };
+
+    if (soundOn)
+    {
+      if (audio.paused)
+      {
+        audio.volume = 0;
+        startAudio();
+      }
+      else
+      {
+        frameId = requestAnimationFrame(fade);
+      }
+    }
+    else if (audio.volume === 0)
+    {
+      stopAudio();
+    }
+    else
+    {
+      frameId = requestAnimationFrame(fade);
+    }
 
     return () =>
     {
-      if (audioFadeRef.current !== null)
+      cancelled = true;
+      if (frameId !== null)
       {
-        cancelAnimationFrame(audioFadeRef.current);
-        audioFadeRef.current = null;
+        cancelAnimationFrame(frameId);
       }
     };
   }, [soundOn]);
@@ -247,7 +255,7 @@ function Fireplace()
         ref={audioRef}
         src="/react-fireplace/audio/fireplace-crackle.mp3"
         loop
-        preload="auto"
+        preload="none"
       />
 
       <div className="room-ambient-light" aria-hidden="true" />
@@ -259,8 +267,8 @@ function Fireplace()
         onClick={() => setSoundOn(value => !value)}
         aria-label={
           soundOn
-          ? "Disable fireplace sound"
-          : "Enable fireplace sound"
+            ? "Disable fireplace sound"
+            : "Enable fireplace sound"
         }
         aria-pressed={soundOn}
       >
@@ -280,7 +288,7 @@ function Fireplace()
         </svg>
       </button>
 
-      <section className="fireplace-shell">
+      <section className="fireplace-shell" aria-label="Fireplace">
         <div className="mantle" aria-hidden="true" />
         <div className="firebox">
           <div className="firebox-reflection" aria-hidden="true" />
@@ -290,9 +298,9 @@ function Fireplace()
           <div className="coal-bed" aria-hidden="true" />
           <div className="logs" aria-hidden="true" />
           <div className="flame-stage" aria-hidden="true">
-            <FlameRow count={7} intensity={0.84} blur={15} zIndex={1} phase={0.6} />
-            <FlameRow count={13} intensity={0.98} blur={6} zIndex={2} phase={-1.2} />
-            <FlameRow count={19} intensity={1.08} blur={0} zIndex={3} phase={-2.4} />
+            <FlameRow count={7} intensity={0.78} blur={12} zIndex={1} phase={0.6} />
+            <FlameRow count={13} intensity={0.94} blur={5} zIndex={2} phase={-1.2} />
+            <FlameRow count={19} intensity={1} blur={0} zIndex={3} phase={-2.4} />
           </div>
         </div>
         <div className="hearth" aria-hidden="true" />
