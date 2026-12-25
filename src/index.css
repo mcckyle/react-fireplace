@@ -1,55 +1,43 @@
 /* Filename: src/index.css */
 :root
 {
+  color-scheme: dark;
+  color-interpolation: srgb;
+
   /* Base Scene. */
   --scene-black: #000000;
-  --scene-deep: #020100;
-  --scene-shadow: #050201;
-  --scene-coal: #0b0502;
-  --scene-ember: #160702;
+  --scene-shadow: #030201;
+  --scene-deep: #080402;
+  --scene-coal: #120804;
+  --scene-ember: #250c04;
 
   /* Flame Palette. */
-  --flame-core: #fff8e8;
-  --flame-hot: #ffe5b3;
-  --flame-gold: #ffd078;
-  --flame-orange: #ff6a00;
-  --flame-red: #d63800;
+  --flame-core: #fff9e9;
+  --flame-hot: #ffe7bd;
+  --flame-gold: #ffc46e;
+  --flame-orange: #f47721;
+  --flame-red: #b9360c;
 
-  --ember-bright: #ffb13b;
-  --ember-red: #b83200;
-  --ember-deep: #631600;
-  --flare-white: #fff3dc;
+  /* Embers. */
+  --ember-bright: #ffbf63;
+  --ember-red: #bd430d;
+  --ember-deep: #641e08;
 
   /* Atmospheric Light. */
-  --ambient-orange: rgba(255, 106, 0, 0.16);
-  --ambient-gold: rgba(255, 164, 55, 0.10);
-  --ambient-red: rgba(255, 58, 0, 0.07);
-
-  --room-shadow: rgba(0, 0, 0, 0.92);
-  --ambient-shadow: rgba(0, 0, 0, 0.82);
+  --flare-white: #fff4df;
+  --ambient-orange: rgba(255, 105, 29, 0.14);
+  --ambient-gold: rgba(255, 173, 75, 0.1);
 
   /* Simulation. */
   --intensity: 1;
   --heat: 0.8;
-  --oxygen: 1;
   --flicker: 1;
-
-  /* Primary lighting channels. */
-  --fire-energy: calc(var(--intensity) * var(--heat));
-  --fire-luminance: calc(0.18 + var(--fire-energy) * 0.82);
-  --fire-bloom: calc(1 + var(--fire-energy) * 0.35);
-  --fire-depth: calc(1 - var(--fire-energy) * 0.18);
-  --fire-contrast: calc(1 + var(--flicker) * 0.06);
-  --fire-glow: calc(0.32 + var(--fire-energy) * 0.28);
-  --fire-shadow: calc(0.50 - var(--fire-energy) * 0.18);
-  --fire-saturation: calc(1 + var(--fire-energy) * 0.22);
-  --fire-temperature: calc(1 + var(--flicker) * 0.10);
 
   /* Rendering. */
   --blur-soft: 10px;
   --blur-medium: 26px;
   --blur-large: 54px;
-  --blur-bloom: 120px;
+  --blur-bloom: 110px;
 
   --transition-slow: 700ms;
   --transition-medium: 300ms;
@@ -57,11 +45,7 @@
 
   --ease-fire: cubic-bezier(0.25, 0.10, 0.25, 1);
   --ease-glow: cubic-bezier(0.20, 0.80, 0.20, 1);
-  --ease-float: cubic-bezier(0.33, 0, 0.12, 1);
   --ease-turbulence: cubic-bezier(0.18, 0.82, 0.24, 1);
-
-  color-scheme: dark;
-  color-interpolation: srgb;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { width: 100%; min-width: 100%; min-height: 100%; background: var(--scene-black); color-scheme: dark; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -71,6 +55,7 @@ body
 
   width: 100%;
   min-width: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
 
@@ -93,12 +78,12 @@ body
   accent-color: var(--flame-orange);
   isolation: isolate;
 }
-#root { position: relative; width: 100%; min-width: 100%; height: 100dvh; min-height: 100dvh; overflow: hidden; isolation: isolate; }
+#root { position: relative; width: 100%; min-width: 100%; height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; overflow: hidden; isolation: isolate; }
 img, canvas, svg, video { display: block; max-width: 100%; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
-::-webkit-scrollbar { width: 0; height: 0; }
 * { scrollbar-width: none; }
+::-webkit-scrollbar { width: 0; height: 0; }
 :focus-visible { outline: 2px solid var(--flame-gold); outline-offset: 4px; }
 
 /* Reduced Motion Media Query Styles. */
