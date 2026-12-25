@@ -1,6 +1,6 @@
 //Filename: HeatRefraction.jsx
 //Author: Kyle McColgan
-//Date: 8 November 2026
+//Date: 24 December 2026
 //Description: This file contains the WebGL component for the React Fireplace project.
 
 import { useEffect, useRef } from "react";
@@ -21,11 +21,11 @@ export default function HeatRefraction()
 
         //Scene Setup.
         const room = container.closest(".room");
-        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-        const width = container.clientWidth;
-        const height = container.clientHeight;
+        const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const initialWidth = container.clientWidth;
+        const initialHeight = container.clientHeight;
 
-        if ((!width) || (!height))
+        if ((!initialWidth) || (!initialHeight))
         {
             return undefined;
         }
@@ -42,7 +42,8 @@ export default function HeatRefraction()
             powerPreference: "low-power",
         });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-        renderer.setSize(width, height);
+        renderer.setSize(initialWidth, initialHeight);
+        renderer.setClearColor(0x000000, 0);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         container.appendChild(renderer.domElement);
 
@@ -50,15 +51,13 @@ export default function HeatRefraction()
         const uniforms = {
             uTime: { value: 0 },
             uHeat: { value: 0.8 },
-            uResolution: {
-                value: new THREE.Vector2(renderer.domElement.width, renderer.domElement.height),
-            },
         };
 
         //Heat distortion shader.
         const material = new THREE.ShaderMaterial({
             transparent: true,
             depthWrite: false,
+            depthTest: false,
             uniforms,
             vertexShader: `
               varying vec2 vUv;
@@ -73,8 +72,6 @@ export default function HeatRefraction()
 
               uniform float uTime;
               uniform float uHeat;
-              uniform vec2 uResolution;
-
               varying vec2 vUv;
 
               /* Hash. */
@@ -122,13 +119,13 @@ export default function HeatRefraction()
               void main()
               {
                   vec2 uv = vUv;
-                  float center = 1.0 - abs(uv.x - 0.5) * 1.65;
-                  float horizontalMask = smoothstep(0.0, 0.82, center);
+                  float time = uTime;
+
+                  float horizontalMask = smoothstep(0.0, 0.82, 1.0 - abs(uv.x - 0.5) * 1.65);
                   float lowerMask = smoothstep(0.12, 0.32, uv.y);
                   float upperMask = 1.0 - smoothstep(0.66, 0.94, uv.y);
 
                   float mask = horizontalMask * lowerMask * upperMask;
-                  float time = uTime;
 
                   vec2 flow = vec2(
                       fbm(uv * vec2(2.8, 3.6) - vec2(0.0, time * 0.24)),
@@ -155,33 +152,19 @@ export default function HeatRefraction()
         });
 
         //Fullscreen Quad.
-        const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+        const geometry = new THREE.PlaneGeometry(2, 2);
+        const quad = new THREE.Mesh(geometry, material);
         scene.add(quad);
 
         //Animation.
-        let raf = null;
+        let frameId = null;
         let lastHeatUpdate = 0;
-        const animate = (time) =>
+        const render = (time) =>
         {
-            if ((document.hidden) || (reducedMotion.matches))
+            uniforms.uTime.value = time * 0.001;
+            if ((room) && (lastHeatUpdate >= 100))
             {
-                raf = null;
-                return;
-            }
-            uniforms.uTime.value += 0.001;
-
-            /*
-             * Read the dynamic variables from the
-             * actual fireplace room, not :root.
-             *
-             * Updating this at ~10Hz is sufficient and
-             * avoids forcing a computed-style read every
-             * render frame.
-             */
-
-            if (time - lastHeatUpdate >= 100)
-            {
-                const computed = getComputedStyle(room || container);
+                const computed = getComputedStyle(room);
                 const intensity = parseFloat(computed.getPropertyValue("--intensity"));
                 const heat = parseFloat(computed.getPropertyValue("--heat"));
 
@@ -192,57 +175,72 @@ export default function HeatRefraction()
 
                 lastHeatUpdate = time;
             }
-
             renderer.render(scene, camera);
-            raf = requestAnimationFrame(animate);
+        };
+
+        const animate = (time) =>
+        {
+            if ((document.hidden) || (motionPreference.matches))
+            {
+                frameId = null;
+                return;
+            }
+            render(time);
+            frameId = requestAnimationFrame(animate);
         };
 
         const resume = () =>
         {
-            if ((!document.hidden) && (!reducedMotion.matches) && (raf === null))
+            if ((!document.hidden) && (!motionPreference.matches) && (frameId === null))
             {
-                raf = requestAnimationFrame(animate);
+                frameId = requestAnimationFrame(animate);
             }
         };
 
         const stop = () =>
         {
-            if (raf !== null)
+            if (frameId !== null)
             {
-                cancelAnimationFrame(raf);
-                raf = null;
+                cancelAnimationFrame(frameId);
+                frameId = null;
+            }
+        };
+
+        const handleMotionPreference = () =>
+        {
+            stop();
+
+            if (motionPreference.matches)
+            {
+                uniforms.uTime.value = 0;
+                render(0);
+            }
+            else
+            {
+                resume();
             }
         };
 
         //Resize.
         const resizeObserver = new ResizeObserver(() =>
         {
-            const nextWidth = container.clientWidth;
-            const nextHeight = container.clientHeight;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
 
-            if ((!nextWidth) || (!nextHeight))
+            if ((!width) || (!height))
             {
                 return;
             }
-            renderer.setSize(nextWidth, nextHeight);
-            uniforms.uResolution.value.set(renderer.domElement.width, renderer.domElement.height);
+            renderer.setSize(width, height);
+            render(uniforms.uTime.value * 1000);
         });
 
         resizeObserver.observe(container);
         document.addEventListener("visibilitychange", resume);
-        reducedMotion.addEventListener("change", () =>
-        {
-            if (reducedMotion.matches)
-            {
-                stop();
-            }
-            else
-            {
-                resume();
-            }
-        });
+        motionPreference.addEventListener("change", handleMotionPreference);
 
-        resume();
+        //Render immediately.
+        handleMotionPreference();
 
         //Cleanup.
         return () =>
@@ -250,7 +248,9 @@ export default function HeatRefraction()
             stop();
             resizeObserver.disconnect();
             document.removeEventListener("visibilitychange", resume);
-            quad.geometry.dispose();
+            motionPreference.removeEventListener("change", handleMotionPreference);
+            scene.remove(quad);
+            geometry.dispose();
             material.dispose();
             renderer.dispose();
             renderer.domElement.remove();
