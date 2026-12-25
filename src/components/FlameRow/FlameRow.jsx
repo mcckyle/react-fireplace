@@ -1,6 +1,6 @@
 //Filename: FlameRow.jsx
 //Author: Kyle McColgan
-//Date: 8 November 2026
+//Date: 24 December 2026
 //Description: This file contains the FlameRow component for the Fireplace React project.
 
 import { useMemo } from "react";
@@ -25,23 +25,23 @@ export default function FlameRow({
             const temperature = 0.76 + variation * 0.18 + center * 0.26;
             const turbulence = 0.7 + Math.random() * 0.72;
             const heightBias = center > 0.72 ? 1.10 : 0.91 + center * 0.12;
-            const duration = 1.15 + Math.random() * 0.95 + (1 - Math.min(energy, 1)) * 0.35;
+            const duration = 1.35 + Math.random() * 1.1 + (1 - Math.min(energy, 1)) * 0.35;
 
             return {
                 energy: energy.toFixed(3),
-                scale: (0.82 + energy * 0.34).toFixed(3),
                 temperature: temperature.toFixed(3),
-                width: (0.78 + Math.random() * 0.35 + center * 0.12).toFixed(3),
+                width: (0.90 + Math.random() * 0.40 + center * 0.12).toFixed(3),
                 height: ((0.76 + energy * 0.66) * heightBias).toFixed(3),
-                sway: ((Math.random() * 22) - 11).toFixed(2),
-                lift: (8 + energy * 25).toFixed(2),
-                lean: ((Math.random() * 12) - 6).toFixed(2),
+                sway: ((Math.random() * 30) - 15).toFixed(2),
+                lift: (10 + energy * 30).toFixed(2),
+                lean: ((Math.random() * 16) - 8).toFixed(2),
                 turbulence: turbulence.toFixed(2),
                 duration: duration.toFixed(2),
                 delay: (-Math.random() * 4.5 + phase).toFixed(2),
                 taper: (0.72 + Math.random() * 0.22 + center * 0.10).toFixed(3),
                 core: (0.8 + Math.random() * 0.22 + center * 0.12).toFixed(3),
-                asymmetry: ((Math.random() * 12) - 6).toFixed(2),
+                asymmetry: ((Math.random() * 16) - 8).toFixed(2),
+                phase: (Math.random() * 360).toFixed(2),
             };
         });
     }, [count, phase]);
@@ -62,7 +62,6 @@ export default function FlameRow({
                     className="flame"
                     style={{
                         "--energy": flame.energy,
-                        "--scale": flame.scale,
                         "--temperature": flame.temperature,
                         "--width": flame.width,
                         "--height": flame.height,
@@ -75,6 +74,7 @@ export default function FlameRow({
                         "--taper": flame.taper,
                         "--core": flame.core,
                         "--asymmetry": `${flame.asymmetry}%`,
+                        "--phase": `${flame.phase}deg`,
                     }}
                 />
             ))}

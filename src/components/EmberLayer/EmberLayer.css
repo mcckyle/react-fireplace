@@ -42,7 +42,6 @@
         var(--ember-red) 82%,
         transparent 100%
     );
-    mix-blend-mode: screen;
 
     filter: blur(calc((1 - var(--depth)) * 3px))
             brightness(calc(0.84 + var(--temperature) * 0.25))
@@ -64,7 +63,7 @@
 {
     content: "";
     position: absolute;
-    inset: -280%;
+    inset: -220%;
 
     border-radius: 50%;
     background: radial-gradient(
